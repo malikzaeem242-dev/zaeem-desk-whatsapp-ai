@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AI Agent Creator"
+description = "A private owner dashboard for managing WhatsApp customer conversations, bot behavior, payments, and approved access requests."
+version = "1.0.0"
+id = "artifacts/whatsapp-agent"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23366
+
+[services.development]
+run = "pnpm --filter @workspace/whatsapp-agent run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/whatsapp-agent", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/whatsapp-agent/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23366"
+BASE_PATH = "/"

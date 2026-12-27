@@ -1,0 +1,720 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: WhatsApp AI Agent API
+servers:
+  - url: /api
+    description: Base API path
+security:
+  - ClerkSession: []
+tags:
+  - name: health
+    description: Health operations
+  - name: whatsapp
+    description: WhatsApp webhook and conversation management
+  - name: openai
+    description: OpenAI AI chat operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      security: []
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /whatsapp/webhook:
+    get:
+      operationId: verifyWhatsappWebhook
+      tags: [whatsapp]
+      summary: Verify WhatsApp webhook
+      security: []
+      parameters:
+        - name: hub.mode
+          in: query
+          schema:
+            type: string
+        - name: hub.challenge
+          in: query
+          schema:
+            type: string
+        - name: hub.verify_token
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Webhook verified
+    post:
+      operationId: receiveWhatsappMessage
+      tags: [whatsapp]
+      summary: Receive incoming WhatsApp messages
+      security: []
+      responses:
+        "200":
+          description: Message received
+  /whatsapp/conversations:
+    get:
+      operationId: listWhatsappConversations
+      tags: [whatsapp]
+      summary: List all WhatsApp conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsappConversation"
+  /whatsapp/conversations/{id}:
+    get:
+      operationId: getWhatsappConversation
+      tags: [whatsapp]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsappConversationWithMessages"
+        "404":
+          description: Not found
+  /whatsapp/stats:
+    get:
+      operationId: getWhatsappStats
+      tags: [whatsapp]
+      summary: Get WhatsApp agent statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsappStats"
+  /whatsapp/settings:
+    get:
+      operationId: getWhatsappSettings
+      tags: [whatsapp]
+      summary: Get WhatsApp configuration settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsappSettings"
+    post:
+      operationId: saveWhatsappSettings
+      tags: [whatsapp]
+      summary: Save WhatsApp configuration settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsappSettingsUpdate"
+      responses:
+        "200":
+          description: Settings saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsappSettings"
+  /auth/me:
+    get:
+      operationId: getCurrentOwner
+      tags: [health]
+      summary: Get the signed-in dashboard user
+      responses:
+        "200":
+          description: Current authorized user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentOwner"
+  /auth/access-requests:
+    get:
+      operationId: listAccessRequests
+      tags: [health]
+      summary: List pending dashboard access requests for the owner
+      responses:
+        "200":
+          description: Pending access requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccessRequest"
+    post:
+      operationId: createAccessRequest
+      tags: [health]
+      summary: Request dashboard access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessRequestInput"
+      responses:
+        "201":
+          description: Access request created or already pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRequestStatus"
+        "401":
+          description: Sign-in required
+        "503":
+          description: Request saved but owner notification could not be sent
+  /auth/access-requests/me:
+    get:
+      operationId: getMyAccessRequest
+      tags: [health]
+      summary: Get the signed-in user's access request status
+      responses:
+        "200":
+          description: Current access request status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRequestStatus"
+  /auth/access-requests/{id}:
+    patch:
+      operationId: reviewAccessRequest
+      tags: [health]
+      summary: Accept or reject a dashboard access request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessRequestReview"
+      responses:
+        "200":
+          description: Access request decision saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRequest"
+        "404":
+          description: Access request not found
+        "409":
+          description: Access request has already been reviewed
+  /whatsapp/payment-receipts:
+    get:
+      operationId: listWhatsappPaymentReceipts
+      tags: [whatsapp]
+      summary: List customer payment receipts
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, confirmed, rejected]
+      responses:
+        "200":
+          description: Payment receipts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsappPaymentReceipt"
+  /whatsapp/payment-receipts/{id}:
+    patch:
+      operationId: reviewWhatsappPaymentReceipt
+      tags: [whatsapp]
+      summary: Manually review a customer payment receipt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsappPaymentReview"
+      responses:
+        "200":
+          description: Receipt review saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsappPaymentReceipt"
+        "400":
+          description: Invalid review
+        "404":
+          description: Receipt not found
+        "409":
+          description: Receipt has already been reviewed
+  /openai/conversations:
+    get:
+      operationId: listOpenaiConversations
+      tags: [openai]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiConversation"
+    post:
+      operationId: createOpenaiConversation
+      tags: [openai]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
+  /openai/conversations/{id}:
+    get:
+      operationId: getOpenaiConversation
+      tags: [openai]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+    delete:
+      operationId: deleteOpenaiConversation
+      tags: [openai]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+  /openai/conversations/{id}/messages:
+    get:
+      operationId: listOpenaiMessages
+      tags: [openai]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiMessage"
+    post:
+      operationId: sendOpenaiMessage
+      tags: [openai]
+      summary: Send a text message and receive a streaming text response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiMessageInput"
+      responses:
+        "200":
+          description: SSE stream of assistant text chunks
+          content:
+            text/event-stream: {}
+components:
+  securitySchemes:
+    ClerkSession:
+      type: apiKey
+      in: cookie
+      name: __session
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    CurrentOwner:
+      type: object
+      properties:
+        email:
+          type: string
+        isOwner:
+          type: boolean
+      required:
+        - email
+        - isOwner
+    AccessRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        note:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+        reviewedBy:
+          type: ["string", "null"]
+      required: [id, email, status, createdAt]
+    AccessRequestStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [not_requested, pending, accepted, rejected]
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: ["string", "null"]
+          format: date-time
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [status, note, createdAt, reviewedAt]
+    AccessRequestInput:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+    AccessRequestReview:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [accepted, rejected]
+      required: [status]
+    WhatsappConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        phoneNumber:
+          type: string
+        contactName:
+          type: string
+        lastMessage:
+          type: string
+        lastMessageAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - phoneNumber
+        - lastMessageAt
+        - messageCount
+        - createdAt
+    WhatsappMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+    WhatsappConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        phoneNumber:
+          type: string
+        contactName:
+          type: string
+        lastMessageAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsappMessage"
+      required:
+        - id
+        - phoneNumber
+        - lastMessageAt
+        - messageCount
+        - createdAt
+        - messages
+    WhatsappStats:
+      type: object
+      properties:
+        totalConversations:
+          type: integer
+        totalMessages:
+          type: integer
+        messagesLast24h:
+          type: integer
+        aiResponsesLast24h:
+          type: integer
+        isConnected:
+          type: boolean
+        aiMode:
+          type: boolean
+      required:
+        - totalConversations
+        - totalMessages
+        - messagesLast24h
+        - aiResponsesLast24h
+        - isConnected
+        - aiMode
+    WhatsappPaymentReceipt:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        phoneNumber:
+          type: string
+        contactName:
+          type: ["string", "null"]
+        amountPkr:
+          type: ["string", "null"]
+        transactionReference:
+          type: ["string", "null"]
+        transactionDate:
+          type: ["string", "null"]
+        recipientName:
+          type: ["string", "null"]
+        visibleTransferStatus:
+          type: ["string", "null"]
+        receiptSummary:
+          type: string
+        status:
+          type: string
+          enum: [pending, confirmed, rejected]
+        reviewNote:
+          type: ["string", "null"]
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+        reviewedBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - phoneNumber
+        - receiptSummary
+        - status
+        - createdAt
+    WhatsappPaymentReview:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [confirmed, rejected]
+        reviewNote:
+          type: ["string", "null"]
+          maxLength: 500
+      required:
+        - status
+    WhatsappSettings:
+      type: object
+      properties:
+        phoneNumberId:
+          type: string
+        accessToken:
+          type: string
+        verifyToken:
+          type: string
+        systemPrompt:
+          type: string
+        customerSelectionMessage:
+          type: string
+        customInstructions:
+          type: string
+        isConfigured:
+          type: boolean
+        autoOffWhenOwnerActive:
+          type: boolean
+      required:
+        - isConfigured
+        - customerSelectionMessage
+        - customInstructions
+    WhatsappSettingsUpdate:
+      type: object
+      properties:
+        customerSelectionMessage:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        customInstructions:
+          type: string
+          maxLength: 5000
+      required: [customerSelectionMessage, customInstructions]
+    OpenaiConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+    OpenaiMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+    OpenaiConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+        - title
+    OpenaiMessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+    OpenaiConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenaiMessage"
+      required:
+        - id
+        - title
+        - createdAt
+        - messages
+    OpenaiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
